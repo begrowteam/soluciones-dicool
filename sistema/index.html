@@ -346,6 +346,7 @@ async function vistaPortal(token) {
 }
 
 /* ============ PDF de la cotización ============ */
+const COPO = "M10 20l-1.25-2.5L6 18 M10 4 8.75 6.5 6 6 M14 20l1.25-2.5L18 18 M14 4l1.25 2.5L18 6 M17 21l-3-6h-4 M17 3l-3 6 1.5 3 M2 12h6.5L10 9 M20 10l-1.5 2 1.5 2 M22 12h-6.5L14 15 M4 10l1.5 2L4 14 M7 21l3-6-1.5-3 M7 3l3 6h4";
 async function pdfCotizacion({ quote: qt, customer: cu, items, company: co }) {
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const hex = (h) => { const n = parseInt((/^#[0-9a-f]{6}$/i.test(h || "") ? h : "#1cb5e8").slice(1), 16); return rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
@@ -362,7 +363,9 @@ async function pdfCotizacion({ quote: qt, customer: cu, items, company: co }) {
     txt("Documento comercial: no es una factura electrónica ni tiene validez tributaria.", M, 32, 7.5, R, mute); };
   const newPage = (first) => { page = pdf.addPage([W, H]);
     if (first) { page.drawRectangle({ x: 0, y: H - 118, width: W, height: 118, color: navy }); page.drawRectangle({ x: 0, y: H - 122, width: W, height: 4, color: brand });
-      txt(String(co.name ?? "").toUpperCase(), M, H - 58, 21, B, white); txt([co.slogan, co.city].filter(Boolean).join("  ·  "), M, H - 78, 10, R, rgb(0.75, 0.82, 0.9));
+      // Imagotipo: copo de la marca + nombre
+      page.drawSvgPath(COPO, { x: M, y: H - 33, scale: 2.2, borderColor: white, borderWidth: 0.95, borderLineCap: PDFLib.LineCapStyle.Round });
+      txt(String(co.name ?? "").toUpperCase(), M + 68, H - 58, 21, B, white); txt([co.slogan, co.city].filter(Boolean).join("  ·  "), M + 68, H - 78, 10, R, rgb(0.75, 0.82, 0.9));
       right("COTIZACIÓN", W - M, H - 52, 11, B, brand); right(`N.º ${qt.number}`, W - M, H - 80, 24, B, white); y = H - 152; } else y = H - 60;
     footer(); };
   const need = (h) => { if (y - h < 78) newPage(false); };
