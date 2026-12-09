@@ -158,7 +158,7 @@ V.clientes = async (id) => {
     const qs = await run(db.from("quotes").select("id,number,status").eq("customer_id", sel.id).order("id", { ascending: false }));
     const wa = waNum(sel.whatsapp || sel.phone);
     hist = `<div class="card stack"><div class="row between"><h2 style="margin:0;font-size:18px">${esc(sel.name)}</h2>${wa ? `<a class="btn-wa" target="_blank" rel="noopener" href="https://wa.me/${wa}">${WA_ICO}WhatsApp</a>` : ""}</div>
-      <p class="muted sm">${esc([sel.id_type + " " + sel.id_number, sel.address, sel.city, sel.email, sel.whatsapp || sel.phone].filter(Boolean).join(" · "))}</p>
+      <p class="muted sm">${esc([sel.id_number && sel.id_type + " " + sel.id_number, sel.address, sel.city, sel.email, sel.whatsapp || sel.phone].filter(Boolean).join(" · "))}</p>
       <div class="grid g2 sm"><div><b>Cotizaciones</b>${qs.map((x) => `<div><a class="link" href="#/cotizaciones/${x.id}">#${x.number}</a> ${badge(x.status)}</div>`).join("") || '<div class="muted">Ninguna</div>'}</div>
       <div><b>Facturas</b>${inv.filter((x) => x.customer_id === sel.id).map((x) => `<div><a class="link" href="#/facturas/${x.id}">#${x.number}</a> · ${cop(x.total)}</div>`).join("") || '<div class="muted">Ninguna</div>'}</div></div></div>`;
   }
@@ -167,14 +167,14 @@ V.clientes = async (id) => {
     <details class="card"><summary>+ Nuevo cliente</summary><form class="grid g3" data-form="cliente">
       <div><label class="label">Nombre / razón social *</label><input class="input" name="name" required></div>
       <div><label class="label">Tipo de documento</label><select class="input" name="id_type"><option>CC</option><option>NIT</option><option>CE</option><option>Pasaporte</option></select></div>
-      <div><label class="label">Número / NIT *</label><input class="input" name="id_number" required></div>
+      <div><label class="label">Número / NIT (opcional)</label><input class="input" name="id_number"></div>
       <div><label class="label">Teléfono</label><input class="input" name="phone"></div><div><label class="label">WhatsApp</label><input class="input" name="whatsapp"></div>
       <div><label class="label">Correo</label><input class="input" name="email" type="email"></div><div><label class="label">Dirección</label><input class="input" name="address"></div>
       <div><label class="label">Ciudad</label><input class="input" name="city" value="Cartagena"></div><div><label class="label">Tipo de cliente</label><select class="input" name="type"><option value="PERSONA">Persona</option><option value="EMPRESA">Empresa</option></select></div>
       <div class="full"><label class="label">Observaciones</label><input class="input" name="notes"></div>
       <div class="full"><button class="btn">Guardar cliente</button></div></form></details>
     <div class="card p0"><table><thead><tr><th class="th">Cliente</th><th class="th">Documento</th><th class="th">Contacto</th><th class="th r">Saldo</th></tr></thead><tbody id="tb-clientes">
-      ${cs.map((c) => `<tr data-q="${esc((c.name + " " + c.id_number).toLowerCase())}"><td class="td"><a class="link" href="#/clientes/${c.id}">${esc(c.name)}</a></td><td class="td">${esc(c.id_type)} ${esc(c.id_number)}</td><td class="td">${esc(c.whatsapp || c.phone || c.email || "—")}</td><td class="td r">${cop(saldo[c.id] || 0)}</td></tr>`).join("") || '<tr><td class="td muted" colspan="4">Sin clientes todavía.</td></tr>'}
+      ${cs.map((c) => `<tr data-q="${esc((c.name + " " + (c.id_number || "")).toLowerCase())}"><td class="td"><a class="link" href="#/clientes/${c.id}">${esc(c.name)}</a></td><td class="td">${c.id_number ? esc(c.id_type) + " " + esc(c.id_number) : "—"}</td><td class="td">${esc(c.whatsapp || c.phone || c.email || "—")}</td><td class="td r">${cop(saldo[c.id] || 0)}</td></tr>`).join("") || '<tr><td class="td muted" colspan="4">Sin clientes todavía.</td></tr>'}
     </tbody></table></div>`;
 };
 
@@ -209,7 +209,7 @@ V.cotizaciones = async () => {
   const qs = await run(db.from("quotes").select("id,number,status,valid_until,customers(name),quote_items(quantity,unit_price,discount_pct,tax_rate)").order("id", { ascending: false }).limit(200));
   return `<div class="row between"><h1>Cotizaciones</h1><a class="btn" href="#/cotizaciones/nueva"><i data-lucide="plus"></i>Nueva</a></div>
     <div class="card p0"><table><thead><tr><th class="th">N.º</th><th class="th">Cliente</th><th class="th">Estado</th><th class="th">Vence</th><th class="th r">Total</th></tr></thead><tbody>
-    ${qs.map((r) => `<tr><td class="td"><a class="link" href="#/cotizaciones/${r.id}">#${r.number}</a></td><td class="td">${esc(r.customers?.name)}</td><td class="td">${badge(r.status)}</td><td class="td">${fdate(r.valid_until)}</td><td class="td r">${cop(totals(r.quote_items).total)}</td></tr>`).join("") || '<tr><td class="td muted" colspan="5">Sin cotizaciones.</td></tr>'}
+    ${qs.map((r) => `<tr><td class="td"><a class="link" href="#/cotizaciones/${r.id}">#${r.number}</a></td><td class="td">${esc(r.customers?.name)}</td><td class="td">${badge(r.status)}</td><td class="td">${fdate(r.valid_until)}</td><td class="td r">${cop(totals(r.quote_items).total)}</td></tr>`).join("") || '<tr><td class="td muted" colspan="5">Aún no hay cotizaciones. Toca "Nueva" para crear la primera y descargarla en PDF.</td></tr>'}
     </tbody></table></div>`;
 };
 
@@ -231,16 +231,17 @@ function pintarTotal() { const t = totals(NQ.rows), el = document.getElementById
 V.nueva = async () => {
   const [cs, ps] = await Promise.all([run(db.from("customers").select("id,name,id_number").order("name")), run(db.from("products").select("id,code,name,sale_price,tax_rate").eq("active", true).order("name"))]);
   NQ = { products: ps, rows: [filaVacia()] };
-  if (!cs.length) return `<h1>Nueva cotización</h1><p class="card sm">Primero registra un cliente en <a class="link" href="#/clientes">Clientes</a>.</p>`;
   setTimeout(pintarFilas);
   return `<h1>Nueva cotización</h1><form class="stack" data-form="cotizacion">
-    <div class="card grid g3"><div class="c2"><label class="label">Cliente *</label><select class="input" name="customer_id" required><option value="">Seleccione…</option>${cs.map((c) => `<option value="${c.id}">${esc(c.name)} · ${esc(c.id_number)}</option>`).join("")}</select></div>
+    <div class="card grid g3"><div class="c2"><label class="label">¿Para quién es? *</label><select class="input" name="customer_id" required>${cs.length ? '<option value="">Elige un cliente…</option>' : ""}${cs.map((c) => `<option value="${c.id}">${esc(c.name)}${c.id_number ? " · " + esc(c.id_number) : ""}</option>`).join("")}<option value="nuevo">+ Cliente nuevo</option></select></div>
       <div><label class="label">Vigencia (días)</label><input class="input" name="valid_days" type="number" min="1" value="15"></div>
+      <div class="full grid g3" id="cli-nuevo" style="${cs.length ? "display:none" : ""}"><div><label class="label">Nombre del cliente *</label><input class="input" name="n_name"></div><div><label class="label">WhatsApp del cliente</label><input class="input" name="n_whatsapp" inputmode="tel" placeholder="300 000 0000"></div><div><label class="label">Cédula o NIT (opcional)</label><input class="input" name="n_doc"></div></div>
       <div class="c2"><label class="label">Dirección del servicio o entrega</label><input class="input" name="delivery_address"></div><div><label class="label">Tiempo de entrega</label><input class="input" name="delivery_time" placeholder="Ej: 3 días hábiles"></div>
-      <div class="full"><label class="label">Observaciones</label><textarea class="input" name="notes" rows="2"></textarea></div></div>
+      <div class="full"><label class="label">Observaciones para el cliente</label><textarea class="input" name="notes" rows="2"></textarea></div></div>
     <div class="card stack"><div id="filas" class="stack"></div><button type="button" class="btn-ghost" data-act="agregar-fila"><i data-lucide="plus"></i>Agregar línea</button>
       <div class="r b" style="font-size:18px" id="nq-total"></div></div>
-    <button class="btn">Guardar cotización</button></form>`;
+    <button class="btn" style="padding:14px 26px;font-size:16px"><i data-lucide="file-down"></i>Crear cotización y descargar PDF</button>
+    <p class="muted xs">Al crearla se descarga el PDF y queda guardada para enviarla por WhatsApp.</p></form>`;
 };
 
 V.cotizacion = async (id) => {
@@ -252,8 +253,9 @@ V.cotizacion = async (id) => {
   const url = linkPortal(qt.token), wa = waNum(c.whatsapp || c.phone);
   const msg = `Hola ${c.name}, le compartimos su cotización N.º ${qt.number} de ${CO.name}.\n\nPuede verla, descargarla en PDF y aceptarla aquí:\n${url}`;
   V._pdf = { quote: qt, customer: c, items, company: CO };
+  if (sessionStorage.getItem("dicool_pdf") === String(id)) { sessionStorage.removeItem("dicool_pdf"); setTimeout(() => pdfCotizacion(V._pdf).catch((e) => toast(e.message, true)), 400); }
   return `<div class="row between"><h1>Cotización #${qt.number}</h1>${badge(qt.status)}</div>
-    <div class="card sm"><b>${esc(c.name)}</b> · ${esc(c.id_number)}<br>Emitida ${fdate(qt.issue_date)} · vence ${fdate(qt.valid_until)}<br>Lugar: ${esc(qt.delivery_address || "—")} · Entrega: ${esc(qt.delivery_time || "—")}
+    <div class="card sm"><b>${esc(c.name)}</b>${c.id_number ? " · " + esc(c.id_number) : ""}<br>Emitida ${fdate(qt.issue_date)} · vence ${fdate(qt.valid_until)}<br>Lugar: ${esc(qt.delivery_address || "—")} · Entrega: ${esc(qt.delivery_time || "—")}
       ${qt.responded_at ? `<div class="muted" style="margin-top:6px">Respuesta del cliente: ${fdt(qt.responded_at)} · IP ${esc(qt.response_ip)}${qt.response_note ? ` · "${esc(qt.response_note)}"` : ""}</div>` : ""}</div>
     <div class="card p0"><table><thead><tr><th class="th">Descripción</th><th class="th r">Cant.</th><th class="th r">Precio</th><th class="th r">Dto</th><th class="th r">IVA</th></tr></thead><tbody>
       ${items.map((i) => `<tr><td class="td">${esc(i.description)}</td><td class="td r">${i.quantity}</td><td class="td r">${cop(i.unit_price)}</td><td class="td r">${Number(i.discount_pct)}%</td><td class="td r">${Number(i.tax_rate)}%</td></tr>`).join("")}</tbody></table>
@@ -288,7 +290,7 @@ V.factura = async (id) => {
   const paid = pays.reduce((s, p) => s + Number(p.amount), 0), saldo = Number(inv.total) - paid;
   return `<div class="row between"><h1>Factura interna #${inv.number}</h1>${badge(saldo <= 0 ? "PAGADA" : "PENDIENTE").replace('class="badge "', `class="badge ${saldo <= 0 ? "ok" : "wait"}"`)}</div>
     <p class="warn">Documento interno: no es una factura electrónica validada por la DIAN.</p>
-    <div class="card sm"><b>${esc(inv.customers.name)}</b> · ${esc(inv.customers.id_number)}<br>Expedida ${fdate(inv.issue_date)} · Vence ${fdate(inv.due_date)}</div>
+    <div class="card sm"><b>${esc(inv.customers.name)}</b>${inv.customers.id_number ? " · " + esc(inv.customers.id_number) : ""}<br>Expedida ${fdate(inv.issue_date)} · Vence ${fdate(inv.due_date)}</div>
     <div class="card p0"><table><tbody>${items.map((i) => `<tr><td class="td">${esc(i.description)}</td><td class="td r">${i.quantity} × ${cop(i.unit_price)}</td></tr>`).join("")}</tbody></table>
       <div class="td r">Subtotal ${cop(inv.subtotal)} · IVA ${cop(inv.tax_total)} · <b>Total ${cop(inv.total)}</b><br>Pagado ${cop(paid)} · <b>Saldo ${cop(saldo)}</b></div></div>
     <div class="card"><h2>Pagos registrados</h2>${pays.map((p) => `<div class="lr"><span>${fdate(p.paid_at)} · ${esc(p.method)} · ref: ${esc(p.reference)}</span><b>${cop(p.amount)}</b></div>`).join("") || '<p class="muted sm">Sin pagos.</p>'}</div>
@@ -360,7 +362,7 @@ async function pdfCotizacion({ quote: qt, customer: cu, items, company: co }) {
   newPage(true);
   const colR = W / 2 + 10;
   txt("CLIENTE", M, y, 8, B, mute); txt("DATOS DE LA COTIZACIÓN", colR, y, 8, B, mute); y -= 16; txt(cu.name, M, y, 12.5, B);
-  const L = [`${cu.id_type ?? ""} ${cu.id_number ?? ""}`.trim(), cu.whatsapp || cu.phone, cu.email, [cu.address, cu.city].filter(Boolean).join(", ")].filter(Boolean);
+  const L = [cu.id_number && `${cu.id_type ?? ""} ${cu.id_number}`.trim(), cu.whatsapp || cu.phone, cu.email, [cu.address, cu.city].filter(Boolean).join(", ")].filter(Boolean);
   const D = [["Emitida", fdate(qt.issue_date)], ["Válida hasta", fdate(qt.valid_until)]]; if (qt.delivery_address) D.push(["Lugar", qt.delivery_address]); if (qt.delivery_time) D.push(["Tiempo de entrega", qt.delivery_time]);
   let yl = y - 15, yr = y + 1;
   for (const l of L) { txt(l, M, yl, 9.5, R, mute); yl -= 13; }
@@ -388,8 +390,8 @@ async function pdfCotizacion({ quote: qt, customer: cu, items, company: co }) {
 
 /* ============ Acciones ============ */
 const FORMS = {
-  cliente: async (v) => { const idn = v.id_number.replace(/[\s.\-]/g, "");
-    const dup = await run(db.from("customers").select("id").eq("id_number", idn)); if (dup.length) throw new Error("Ya existe un cliente con ese documento.");
+  cliente: async (v) => { const idn = v.id_number.replace(/[\s.\-]/g, "") || null;
+    if (idn) { const dup = await run(db.from("customers").select("id").eq("id_number", idn)); if (dup.length) throw new Error("Ya existe un cliente con ese documento."); }
     if (v.email) { const d2 = await run(db.from("customers").select("id").ilike("email", v.email)); if (d2.length) throw new Error("Ya existe un cliente con ese correo."); }
     await run(db.from("customers").insert({ name: v.name, id_type: v.id_type, id_number: idn, phone: nul(v.phone), whatsapp: nul(v.whatsapp), email: nul(v.email), address: nul(v.address), city: nul(v.city), type: v.type, notes: nul(v.notes) })); return "Cliente guardado."; },
   producto: async (v) => { const dup = await run(db.from("products").select("id").eq("code", v.code)); if (dup.length) throw new Error("Ya existe un producto con ese código.");
@@ -398,8 +400,14 @@ const FORMS = {
   movimiento: async (v) => { const r = await rpc("mover_inventario", { p_product: Number(v.product), p_type: v.type, p_qty: Number(v.qty), p_reason: v.reason }); if (r) throw new Error(r); return "Movimiento registrado."; },
   cotizacion: async (v) => { const items = NQ.rows.filter((r) => r.description.trim() && Number(r.quantity) > 0).map((r) => ({ ...r, product_id: r.product_id || "" }));
     if (!items.length) throw new Error("Agrega al menos una línea con descripción.");
-    const id = await rpc("crear_cotizacion", { p: { customer_id: Number(v.customer_id), valid_days: Number(v.valid_days || 15), delivery_address: v.delivery_address, delivery_time: v.delivery_time, notes: v.notes, items } });
-    location.hash = "#/cotizaciones/" + id; return "Cotización guardada."; },
+    let cid = v.customer_id;
+    if (cid === "nuevo") { if (!v.n_name) throw new Error("Escribe el nombre del cliente.");
+      const doc = v.n_doc.replace(/[\s.\-]/g, "") || null;
+      if (doc) { const dup = await run(db.from("customers").select("id").eq("id_number", doc)); if (dup.length) throw new Error("Ya existe un cliente con ese documento: elígelo en la lista."); }
+      cid = (await run(db.from("customers").insert({ name: v.n_name, whatsapp: nul(v.n_whatsapp), id_number: doc, city: "Cartagena" }).select("id")))[0].id; }
+    if (!cid) throw new Error("Elige para quién es la cotización.");
+    const id = await rpc("crear_cotizacion", { p: { customer_id: Number(cid), valid_days: Number(v.valid_days || 15), delivery_address: v.delivery_address, delivery_time: v.delivery_time, notes: v.notes, items } });
+    sessionStorage.setItem("dicool_pdf", String(id)); location.hash = "#/cotizaciones/" + id; return "Cotización creada."; },
   pago: async (v) => { const r = await rpc("registrar_pago", { p_invoice: Number(v.invoice), p_amount: Number(v.amount), p_method: v.method, p_reference: v.reference }); if (r) throw new Error(r); return "Pago registrado."; },
   empresa: async (v) => { const o = {}; for (const k of ["legal_name", "nit", "slogan", "address", "city", "phone", "whatsapp", "email", "website", "bank_info", "quote_terms"]) o[k] = nul(v[k]);
     o.name = v.name || CO.name; o.primary_color = /^#[0-9a-f]{6}$/i.test(v.primary_color) ? v.primary_color : "#1cb5e8";
@@ -428,6 +436,7 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("input", (e) => {
   const el = e.target;
   if (el.id === "buscar") { const s = el.value.trim().toLowerCase(); document.querySelectorAll("#tb-clientes tr[data-q]").forEach((tr) => (tr.style.display = tr.dataset.q.includes(s) ? "" : "none")); return; }
+  if (el.name === "customer_id") { const box = document.getElementById("cli-nuevo"); if (box) box.style.display = el.value === "nuevo" ? "" : "none"; return; }
   if (el.dataset.f && NQ) { const r = NQ.rows[Number(el.dataset.i)], f = el.dataset.f;
     if (f === "product_id") { const p = NQ.products.find((x) => String(x.id) === el.value); Object.assign(r, p ? { product_id: p.id, description: p.name, unit_price: Number(p.sale_price), tax_rate: Number(p.tax_rate) } : { product_id: "" }); pintarFilas(); return; }
     if (f === "description") r.description = el.value; else { let n = Number(el.value) || 0; if (f === "discount_pct") n = Math.min(100, Math.max(0, n)); else n = Math.max(0, n); r[f] = n; }
