@@ -13,6 +13,12 @@
 <meta property="og:url" content="https://begrowteam.github.io/soluciones-dicool/sistema/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#141b29">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="app/icono-180.png">
+<link rel="icon" type="image/png" href="app/icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dicool">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{--brand:#1cb5e8;--ink:#1d1d1f;--mute:#86868b;--navy:#141b29;--line:rgba(0,0,0,.08);--bg:#f5f5f7}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -77,6 +83,13 @@ main>.stack>*,.portal>*{animation:rise .35s ease both}
 <body>
 <div id="app"><div class="center muted">Cargando…</div></div>
 <div id="toast"></div>
+<div id="instalar" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;background:#141b29;color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:14px;line-height:1.35;gap:12px;align-items:center">
+  <img src="app/icono-180.png" alt="" style="width:44px;height:44px;border-radius:11px;flex:none">
+  <div style="flex:1"><b>Instala la app de Dicool</b><br><span style="opacity:.8">Entra sin buscar el enlace. <a href="instalar.html" style="color:#1cb5e8;font-weight:600">Ver cómo</a></span></div>
+  <button onclick="localStorage.setItem('dicool_noinst','1');this.parentNode.style.display='none'" aria-label="Cerrar" style="color:#fff;font-size:22px;padding:4px 8px;background:none;border:0">×</button></div>
+<script>(function(){ var app = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone; var cel = /iphone|ipad|android/i.test(navigator.userAgent);
+  if (app) document.documentElement.classList.add("es-app");
+  if (!app && cel && !localStorage.getItem("dicool_noinst") && !/#\/q\//.test(location.hash)) document.getElementById("instalar").style.display = "flex"; })();</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
