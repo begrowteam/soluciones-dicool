@@ -263,7 +263,7 @@ V.cotizacion = async (id) => {
   const msgCobro = `Hola ${c.name}, le compartimos la cuenta de cobro N.º ${qt.number} de ${CO.name} por ${cop(t.total)}.${CO.bank_info ? `\n\nDatos para el pago:\n${CO.bank_info}` : ""}\n\nLe adjuntamos el PDF. Gracias.`;
   V._pdf = { quote: qt, customer: c, items, company: CO };
   if (sessionStorage.getItem("dicool_pdf") === String(id)) { const tp = sessionStorage.getItem("dicool_pdf_tipo") || "cot"; sessionStorage.removeItem("dicool_pdf"); sessionStorage.removeItem("dicool_pdf_tipo"); setTimeout(() => pdfCotizacion(V._pdf, tp).catch((e) => toast(e.message, true)), 400); }
-  return `<div class="row between"><h1>Cotización #${qt.number}</h1>${badge(qt.status)}</div>
+  return `<div class="row between"><h1>Cotización #${qt.number}</h1><div class="row">${badge(qt.status)}<a class="btn-ghost" href="#/cotizaciones/${qt.id}/editar"><i data-lucide="pencil"></i>Editar</a></div></div>
     <div class="card sm"><b>${esc(c.name)}</b>${c.id_number ? " · " + esc(c.id_number) : ""}<br>Emitida ${fdate(qt.issue_date)} · vence ${fdate(qt.valid_until)}<br>Lugar: ${esc(qt.delivery_address || "—")} · Entrega: ${esc(qt.delivery_time || "—")}
       ${qt.responded_at ? `<div class="muted" style="margin-top:6px">Respuesta del cliente: ${fdt(qt.responded_at)} · IP ${esc(qt.response_ip)}${qt.response_note ? ` · "${esc(qt.response_note)}"` : ""}</div>` : ""}</div>
     <div class="card p0"><table><thead><tr><th class="th">Descripción</th><th class="th r">Cant.</th><th class="th r">Precio</th><th class="th r">Dto</th><th class="th r">IVA</th></tr></thead><tbody>
@@ -285,6 +285,36 @@ V.cotizacion = async (id) => {
       ${sale && !inv ? `<button class="btn" data-act="facturar" data-id="${sale.id}">Crear factura interna</button>` : ""}
       ${inv ? `<a class="btn-ghost" href="#/facturas/${inv.id}">Ver factura</a>` : ""}
       ${["RECHAZADA", "VENCIDA"].includes(qt.status) ? '<span class="muted">Esta cotización quedó cerrada.</span>' : ""}</div></div>`;
+};
+
+V.editar = async (id) => {
+  const qt = (await run(db.from("quotes").select("*,customers(*),quote_items(*)").eq("id", id)))[0];
+  if (!qt) return "<p>No encontrada.</p>";
+  const [ps, sale] = await Promise.all([run(db.from("products").select("id,code,name,sale_price,tax_rate").eq("active", true).order("name")), run(db.from("sales").select("id").eq("quote_id", id))]);
+  const c = qt.customers, vendida = sale.length > 0, v = (x) => esc(x ?? "");
+  NQ = { products: ps, rows: qt.quote_items.sort((a, b) => a.id - b.id).map((i) => ({ product_id: i.product_id || "", description: i.description, quantity: i.quantity, unit_price: Number(i.unit_price), discount_pct: Number(i.discount_pct), tax_rate: Number(i.tax_rate) })) };
+  if (!vendida) setTimeout(pintarFilas);
+  const dia = new Date(new Date(qt.valid_until).getTime() - 5 * 3600e3).toISOString().slice(0, 10);
+  return `<div class="row between"><h1>Editar cotización #${qt.number}</h1><a class="btn-ghost" href="#/cotizaciones/${qt.id}"><i data-lucide="x"></i>Cancelar</a></div>
+    <form class="stack" data-form="editar"><input type="hidden" name="id" value="${qt.id}"><input type="hidden" name="cid" value="${c.id}"><input type="hidden" name="vendida" value="${vendida ? 1 : ""}">
+    <div class="card grid g3"><div class="full"><h2>Datos del cliente</h2><p class="muted xs">Si cambias algo aquí, se corrige en la ficha del cliente y en todos sus documentos.</p></div>
+      <div><label class="label">Nombre del cliente *</label><input class="input" name="c_name" required value="${v(c.name)}"></div>
+      <div><label class="label">WhatsApp</label><input class="input" name="c_whatsapp" inputmode="tel" value="${v(c.whatsapp)}"></div>
+      <div><label class="label">Cédula o NIT</label><input class="input" name="c_doc" value="${v(c.id_number)}"></div>
+      <div><label class="label">Correo</label><input class="input" name="c_email" type="email" value="${v(c.email)}"></div>
+      <div><label class="label">Dirección</label><input class="input" name="c_address" value="${v(c.address)}"></div>
+      <div><label class="label">Ciudad</label><input class="input" name="c_city" value="${v(c.city)}"></div></div>
+    <div class="card grid g3"><div class="full"><h2>Datos de la cotización</h2></div>
+      <div class="c2"><label class="label">Dirección del servicio o entrega</label><input class="input" name="delivery_address" value="${v(qt.delivery_address)}"></div>
+      <div><label class="label">Tiempo de entrega</label><input class="input" name="delivery_time" value="${v(qt.delivery_time)}"></div>
+      <div><label class="label">Válida hasta</label><input class="input" name="valid_until" type="date" required value="${dia}"></div>
+      <div class="full"><label class="label">Observaciones para el cliente</label><textarea class="input" name="notes" rows="2">${v(qt.notes)}</textarea></div></div>
+    ${vendida ? '<p class="warn">Esta cotización ya se convirtió en venta: los productos y precios no se pueden cambiar aquí. Sí puedes corregir los datos del cliente y las observaciones.</p>'
+      : `<div class="card stack"><h2>Productos y precios</h2><div id="filas" class="stack"></div><button type="button" class="btn-ghost" data-act="agregar-fila"><i data-lucide="plus"></i>Agregar línea</button><div class="r b" style="font-size:18px" id="nq-total"></div></div>`}
+    <div class="row"><button class="btn" name="doc" value="cot" style="padding:14px 26px;font-size:16px"><i data-lucide="file-down"></i>Guardar y descargar cotización</button>
+      <button class="btn" name="doc" value="cobro" style="padding:14px 26px;font-size:16px;background:#141b29"><i data-lucide="receipt-text"></i>Guardar y descargar cuenta de cobro</button>
+      <button class="btn-ghost" name="doc" value="solo">Solo guardar</button></div>
+    <p class="muted xs">El número de la cotización y el enlace del cliente no cambian: si ya lo enviaste, el mismo enlace muestra los datos corregidos.</p></form>`;
 };
 
 V.facturas = async () => {
@@ -439,6 +469,20 @@ const FORMS = {
     if (!cid) throw new Error("Elige para quién es la cotización.");
     const id = await rpc("crear_cotizacion", { p: { customer_id: Number(cid), valid_days: Number(v.valid_days || 15), delivery_address: v.delivery_address, delivery_time: v.delivery_time, notes: v.notes, items } });
     sessionStorage.setItem("dicool_pdf", String(id)); sessionStorage.setItem("dicool_pdf_tipo", v._sub === "cobro" ? "cobro" : "cot"); location.hash = "#/cotizaciones/" + id; return v._sub === "cobro" ? "Cuenta de cobro creada." : "Cotización creada."; },
+  editar: async (v) => { const id = Number(v.id), cid = Number(v.cid);
+    if (!v.c_name) throw new Error("Escribe el nombre del cliente.");
+    const doc = v.c_doc.replace(/[\s.\-]/g, "") || null;
+    if (doc) { const dup = await run(db.from("customers").select("id").eq("id_number", doc).neq("id", cid)); if (dup.length) throw new Error("Ese documento ya es de otro cliente."); }
+    let items = [];
+    if (!v.vendida) { items = NQ.rows.filter((r) => r.description.trim() && Number(r.quantity) > 0); if (!items.length) throw new Error("Deja al menos una línea con descripción."); }
+    await run(db.from("customers").update({ name: v.c_name, whatsapp: nul(v.c_whatsapp), id_number: doc, email: nul(v.c_email), address: nul(v.c_address), city: nul(v.c_city) }).eq("id", cid));
+    await run(db.from("quotes").update({ delivery_address: nul(v.delivery_address), delivery_time: nul(v.delivery_time), notes: nul(v.notes), valid_until: new Date(v.valid_until + "T23:59:59-05:00").toISOString() }).eq("id", id));
+    if (!v.vendida) { const nuevas = items.map((r) => ({ quote_id: id, product_id: r.product_id ? Number(r.product_id) : null, description: r.description.trim(), quantity: Math.round(Number(r.quantity)), unit_price: Number(r.unit_price) || 0, discount_pct: Number(r.discount_pct) || 0, tax_rate: Number(r.tax_rate) || 0 }));
+      const viejas = (await run(db.from("quote_items").select("id").eq("quote_id", id))).map((x) => x.id);
+      await run(db.from("quote_items").insert(nuevas)); if (viejas.length) await run(db.from("quote_items").delete().in("id", viejas)); }
+    try { await run(db.from("audit_log").insert({ action: "editar", entity: "cotizacion", entity_id: id, detail: "corregida" })); } catch (e) {}
+    if (v._sub !== "solo") { sessionStorage.setItem("dicool_pdf", String(id)); sessionStorage.setItem("dicool_pdf_tipo", v._sub === "cobro" ? "cobro" : "cot"); }
+    location.hash = "#/cotizaciones/" + id; return "Cambios guardados."; },
   pago: async (v) => { const r = await rpc("registrar_pago", { p_invoice: Number(v.invoice), p_amount: Number(v.amount), p_method: v.method, p_reference: v.reference }); if (r) throw new Error(r); return "Pago registrado."; },
   empresa: async (v) => { const o = {}; for (const k of ["legal_name", "nit", "slogan", "address", "city", "phone", "whatsapp", "email", "website", "bank_info", "quote_terms"]) o[k] = nul(v[k]);
     o.name = v.name || CO.name; o.primary_color = /^#[0-9a-f]{6}$/i.test(v.primary_color) ? v.primary_color : "#1cb5e8";
@@ -486,7 +530,7 @@ async function ruta() {
     if (!est.dentro) return vistaEntrada(!est.tiene_clave);
     if (!CO) CO = (await run(db.from("company").select("*").eq("id", 1)))[0];
     const html = p[0] === "" ? await V.inicio() : p[0] === "clientes" ? await V.clientes(p[1]) : p[0] === "inventario" ? await V.inventario()
-      : p[0] === "cotizaciones" ? (p[1] === "nueva" ? await V.nueva() : p[1] ? await V.cotizacion(p[1]) : await V.cotizaciones())
+      : p[0] === "cotizaciones" ? (p[1] === "nueva" ? await V.nueva() : p[2] === "editar" ? await V.editar(p[1]) : p[1] ? await V.cotizacion(p[1]) : await V.cotizaciones())
       : p[0] === "facturas" ? (p[1] ? await V.factura(p[1]) : await V.facturas()) : p[0] === "config" ? await V.config() : "<p>Página no encontrada.</p>";
     marco(html); window.scrollTo(0, 0);
   } catch (err) { app.innerHTML = `<div class="center"><div class="card stack" style="max-width:420px;text-align:center"><b>No se pudo cargar</b><p class="muted sm">${esc(err.message)}</p><button class="btn" onclick="location.reload()">Reintentar</button></div></div>`; }
