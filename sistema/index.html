@@ -215,8 +215,8 @@ V.cotizaciones = async () => {
   await run(db.from("quotes").update({ status: "VENCIDA" }).in("status", ["ENVIADA", "VISTA"]).lt("valid_until", new Date().toISOString()));
   const qs = await run(db.from("quotes").select("id,number,status,valid_until,customers(name),quote_items(quantity,unit_price,discount_pct,tax_rate)").order("id", { ascending: false }).limit(200));
   return `<div class="row between"><h1>Cotizaciones y cuentas de cobro</h1><a class="btn" href="#/cotizaciones/nueva"><i data-lucide="plus"></i>Nueva</a></div>
-    <div class="card p0"><table><thead><tr><th class="th">N.º</th><th class="th">Cliente</th><th class="th">Estado</th><th class="th">Vence</th><th class="th r">Total</th></tr></thead><tbody>
-    ${qs.map((r) => `<tr><td class="td"><a class="link" href="#/cotizaciones/${r.id}">#${r.number}</a></td><td class="td">${esc(r.customers?.name)}</td><td class="td">${badge(r.status)}</td><td class="td">${fdate(r.valid_until)}</td><td class="td r">${cop(totals(r.quote_items).total)}</td></tr>`).join("") || '<tr><td class="td muted" colspan="5">Aún no hay cotizaciones. Toca "Nueva" para crear una cotización o una cuenta de cobro y descargarla en PDF.</td></tr>'}
+    <div class="card p0"><table><thead><tr><th class="th">N.º</th><th class="th">Cliente</th><th class="th">Estado</th><th class="th">Vence</th><th class="th r">Total</th><th class="th"></th></tr></thead><tbody>
+    ${qs.map((r) => `<tr><td class="td"><a class="link" href="#/cotizaciones/${r.id}">#${r.number}</a></td><td class="td">${esc(r.customers?.name)}</td><td class="td">${badge(r.status)}</td><td class="td">${fdate(r.valid_until)}</td><td class="td r">${cop(totals(r.quote_items).total)}</td><td class="td r"><a class="btn-ghost" href="#/cotizaciones/${r.id}/editar"><i data-lucide="pencil"></i>Editar</a></td></tr>`).join("") || '<tr><td class="td muted" colspan="6">Aún no hay cotizaciones. Toca "Nueva" para crear una cotización o una cuenta de cobro y descargarla en PDF.</td></tr>'}
     </tbody></table></div>`;
 };
 
