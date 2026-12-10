@@ -77,6 +77,12 @@ details[open]>summary{margin-bottom:14px}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 main>.stack>*,.portal>*{animation:rise .35s ease both}
 @keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin 1s linear infinite;display:inline-flex}
+.chat{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto;padding:4px}.bu{max-width:80%;padding:9px 13px;border-radius:18px;font-size:14.5px;white-space:pre-wrap;word-break:break-word}
+.bu.EMPRESA{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:5px}.bu.CLIENTE{align-self:flex-start;background:#e9e9ee;border-bottom-left-radius:5px}.bu small{display:block;font-size:10.5px;opacity:.7;margin-top:3px;text-align:right}
+.pasos{display:flex;align-items:flex-start}.pasos div{flex:1;text-align:center;font-size:11px;color:var(--mute);position:relative;font-weight:600}.pasos i{display:block;width:14px;height:14px;border-radius:50%;background:#d9d9de;margin:0 auto 6px;position:relative;z-index:1}
+.pasos div:before{content:"";position:absolute;top:6px;left:-50%;width:100%;height:2px;background:#d9d9de}.pasos div:first-child:before{display:none}.pasos div.h i,.pasos div.h:before{background:var(--brand)}.pasos div.h{color:var(--ink)}
+.jb{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}.jb:last-child{border:0}.jb b{display:block}.np{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#ff3b30;color:#fff;font-size:11.5px;font-weight:700;padding:0 6px;margin-left:auto}
+.badge.EN_CAMINO{background:#ece8ff;color:#4b3bd1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -104,7 +110,7 @@ const fdt = (d) => (d ? new Date(d).toLocaleString("es-CO", { timeZone: "America
 const totals = (ls) => { let s = 0, t = 0; for (const l of ls) { const b = Number(l.quantity) * Number(l.unit_price) * (1 - Number(l.discount_pct) / 100); s += b; t += b * Number(l.tax_rate) / 100; } const r = (n) => Math.round(n * 100) / 100; return { subtotal: r(s), tax: r(t), total: r(s + t) }; };
 const waNum = (n) => { const d = String(n ?? "").replace(/\D/g, ""); return d.length === 10 ? "57" + d : d; };
 const WA_ICO = '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>';
-const ST = { BORRADOR: "", ENVIADA: "info", VISTA: "info", ACEPTADA: "ok", RECHAZADA: "no", VENCIDA: "wait", CONFIRMADA: "ok", ANULADA: "no" };
+const ST = { BORRADOR: "", ENVIADA: "info", VISTA: "info", ACEPTADA: "ok", RECHAZADA: "no", VENCIDA: "wait", CONFIRMADA: "ok", ANULADA: "no", SOLICITADO: "wait", AGENDADO: "info", EN_CAMINO: "EN_CAMINO", EN_PROCESO: "info", TERMINADO: "ok", CANCELADO: "no" };
 const badge = (s) => `<span class="badge ${ST[s] ?? ""}">${esc(s)}</span>`;
 function toast(m, bad) { const t = document.getElementById("toast"); t.textContent = m; t.className = "on" + (bad ? " bad" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), bad ? 5000 : 2600); }
 
@@ -118,13 +124,13 @@ const linkPortal = (token) => location.origin + location.pathname + "#/q/" + tok
 
 /* ============ Marco ============ */
 const NAV = [["#/", "Inicio", "layout-grid", "#1cb5e8"], ["#/clientes", "Clientes", "users", "#34c759"], ["#/inventario", "Inventario", "package", "#ff9f0a"],
-  ["#/cotizaciones", "Cotizaciones", "file-text", "#5e5ce6"], ["#/facturas", "Facturas y pagos", "receipt", "#ff375f"], ["#/config", "Configuración", "settings", "#8e8e93"]];
+  ["#/trabajos", "Trabajos", "wrench", "#30b0c7"], ["#/cotizaciones", "Cotizaciones", "file-text", "#5e5ce6"], ["#/facturas", "Facturas y pagos", "receipt", "#ff375f"], ["#/config", "Configuración", "settings", "#8e8e93"]];
 function marco(html) {
   const h = location.hash || "#/";
   const on = (href) => (href === "#/" ? h === "#/" || h === "" : h.startsWith(href));
   app.innerHTML = `<div class="shell" style="--brand:${esc(CO?.primary_color || "#1cb5e8")}"><aside class="side">
     <div class="brand"><span class="tile" style="background:var(--navy);width:40px;height:40px;border-radius:11px;font-size:22px"><i data-lucide="snowflake"></i></span><div><b>${esc(CO?.name || "Sistema")}</b><small>Sistema de gestión</small></div></div>
-    <nav class="nav">${NAV.map(([href, l, i, c]) => `<a class="navlink ${on(href) ? "on" : ""}" href="${href}"><span class="tile s" style="background:${c}"><i data-lucide="${i}"></i></span>${l}</a>`).join("")}
+    <nav class="nav">${NAV.map(([href, l, i, c]) => `<a class="navlink ${on(href) ? "on" : ""}" href="${href}"><span class="tile s" style="background:${c}"><i data-lucide="${i}"></i></span>${l}${href === "#/trabajos" ? `<span class="np" id="np" style="${AV.n ? "" : "display:none"}">${AV.n}</span>` : ""}</a>`).join("")}
       <button class="navlink" data-act="salir"><span class="tile s" style="background:#1d1d1f"><i data-lucide="log-out"></i></span>Salir</button></nav>
     </aside><main><div class="stack">${html}</div></main></div>`;
   lucide.createIcons();
@@ -177,10 +183,17 @@ V.clientes = async (id) => {
   if (sel) {
     const qs = await run(db.from("quotes").select("id,number,status").eq("customer_id", sel.id).order("id", { ascending: false }));
     const wa = waNum(sel.whatsapp || sel.phone);
+    const tj = await run(db.from("jobs").select("id,number,title,status").eq("customer_id", sel.id).order("id", { ascending: false }));
+    const lk = sel.portal_token ? linkCliente(sel.portal_token) : "", msgApp = `Hola ${sel.name.split(" ")[0]}, desde hoy puedes agendar tus mantenimientos, ver en qué va tu trabajo y escribirnos desde la app de ${CO.name}.\n\nÁbrela aquí (en iPhone, desde Safari):\n${lk}\n\nPara dejarla como app: toca Compartir y luego "Agregar a inicio".`;
+    const acceso = `<div class="card stack sm"><div class="row between"><h2 style="margin:0">App del cliente</h2>${sel.portal_token ? '<span class="badge ok">Con acceso</span>' : '<span class="badge">Sin acceso</span>'}</div>
+      ${sel.portal_token ? `<p class="muted">Este es su enlace personal. Con él agenda, ve sus trabajos y chatea, sin clave.</p><div class="row">${wa ? `<a class="btn-wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(msgApp)}">${WA_ICO}Enviarle la app por WhatsApp</a>` : '<span class="muted xs">Agrega su WhatsApp para enviársela.</span>'}
+        <button class="btn-ghost" data-act="copiar" data-v="${esc(lk)}"><i data-lucide="copy"></i>Copiar enlace</button><a class="btn-ghost" href="#/chat/${sel.id}"><i data-lucide="message-circle"></i>Chat</a><button class="btn-ghost" data-act="quitar-acceso" data-id="${sel.id}">Quitar acceso</button></div>`
+        : `<p class="muted">Dale acceso para que agende mantenimientos, reporte problemas y te escriba desde su celular.</p><div class="row"><button class="btn" data-act="acceso" data-id="${sel.id}"><i data-lucide="smartphone"></i>Dar acceso a la app</button></div>`}
+      <div><b>Trabajos</b>${tj.map((x) => `<div><a class="link" href="#/trabajos/${x.id}">#${x.number}</a> ${esc(x.title)} ${badge(x.status).replace(">" + x.status + "<", ">" + NOM[x.status] + "<")}</div>`).join("") || '<div class="muted">Ninguno</div>'}</div></div>`;
     hist = `<div class="card stack"><div class="row between"><h2 style="margin:0;font-size:18px">${esc(sel.name)}</h2>${wa ? `<a class="btn-wa" target="_blank" rel="noopener" href="https://wa.me/${wa}">${WA_ICO}WhatsApp</a>` : ""}</div>
       <p class="muted sm">${esc([sel.id_number && sel.id_type + " " + sel.id_number, sel.address, sel.city, sel.email, sel.whatsapp || sel.phone].filter(Boolean).join(" · "))}</p>
       <div class="grid g2 sm"><div><b>Cotizaciones</b>${qs.map((x) => `<div><a class="link" href="#/cotizaciones/${x.id}">#${x.number}</a> ${badge(x.status)}</div>`).join("") || '<div class="muted">Ninguna</div>'}</div>
-      <div><b>Facturas</b>${inv.filter((x) => x.customer_id === sel.id).map((x) => `<div><a class="link" href="#/facturas/${x.id}">#${x.number}</a> · ${cop(x.total)}</div>`).join("") || '<div class="muted">Ninguna</div>'}</div></div></div>`;
+      <div><b>Facturas</b>${inv.filter((x) => x.customer_id === sel.id).map((x) => `<div><a class="link" href="#/facturas/${x.id}">#${x.number}</a> · ${cop(x.total)}</div>`).join("") || '<div class="muted">Ninguna</div>'}</div></div></div>${acceso}`;
   }
   return `<h1>Clientes</h1>${hist}
     <input class="input" id="buscar" placeholder="Buscar por nombre o documento">
@@ -298,6 +311,87 @@ V.cotizacion = async (id) => {
       ${sale && !inv ? `<button class="btn" data-act="facturar" data-id="${sale.id}">Crear factura interna</button>` : ""}
       ${inv ? `<a class="btn-ghost" href="#/facturas/${inv.id}">Ver factura</a>` : ""}
       ${["RECHAZADA", "VENCIDA"].includes(qt.status) ? '<span class="muted">Esta cotización quedó cerrada.</span>' : ""}</div></div>`;
+};
+
+/* ============ Trabajos, etapas y chat con clientes ============ */
+const ETAPAS = ["SOLICITADO", "AGENDADO", "EN_CAMINO", "EN_PROCESO", "TERMINADO"], NOM = { SOLICITADO: "Solicitado", AGENDADO: "Agendado", EN_CAMINO: "En camino", EN_PROCESO: "En proceso", TERMINADO: "Terminado", CANCELADO: "Cancelado" };
+const TIPOS = { MANTENIMIENTO: "Mantenimiento", INSTALACION: "Instalación", REPARACION: "Reparación", REVISION: "Revisión", REPORTE: "Reporte de problema", OTRO: "Otro" };
+const pasosHTML = (st) => st === "CANCELADO" ? "" : `<div class="pasos">${ETAPAS.map((e, i) => `<div class="${i <= ETAPAS.indexOf(st) ? "h" : ""}"><i></i>${NOM[e]}</div>`).join("")}</div>`;
+const burbujas = (ms) => ms.map((m) => `<div class="bu ${m.sender}">${esc(m.body)}<small>${fdt(m.created_at)}</small></div>`).join("") || '<p class="muted sm" style="text-align:center;padding:14px">Sin mensajes todavía.</p>';
+const cajaMsg = (cid, jid) => `<form class="row" data-form="mensaje" style="margin-top:10px"><input type="hidden" name="cid" value="${cid}"><input type="hidden" name="jid" value="${jid || ""}"><input class="input" name="body" placeholder="Escribe un mensaje…" maxlength="2000" required style="flex:1" autocomplete="off"><button class="btn"><i data-lucide="send"></i>Enviar</button></form>`;
+const linkCliente = (t) => location.origin + location.pathname.replace(/sistema\/?(index\.html)?$/, "") + "cliente/?c=" + t;
+const Tono = { ctx: null, on: localStorage.getItem("dicool_son") !== "0",
+  abrir() { try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === "suspended") this.ctx.resume(); } catch (e) {} },
+  nota(f, t, d, v = .22) { const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain(), T = c.currentTime + t;
+    o.type = "sine"; o.frequency.value = f; o2.type = "triangle"; o2.frequency.value = f * 2; g2.gain.value = .18; o2.connect(g2); g2.connect(g); o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(v, T + .012); g.gain.exponentialRampToValueAtTime(.0008, T + d); o.start(T); o2.start(T); o.stop(T + d + .05); o2.stop(T + d + .05); },
+  tocar(tipo) { if (!this.on) return; this.abrir(); if (!this.ctx) return;
+    const S = { trabajo: [[659.25, 0, .5], [830.61, .13, .5], [987.77, .26, .9]], mensaje: [[987.77, 0, .28], [1318.5, .1, .6]], alerta: [[523.25, 0, .3], [783.99, .16, .3], [523.25, .32, .3], [783.99, .48, .7]] }[tipo] || [];
+    try { S.forEach(([f, t, d]) => this.nota(f, t, d)); } catch (e) {} } };
+document.addEventListener("pointerdown", () => Tono.abrir());
+const AV = { n: 0, j: null, m: null, t: null };
+async function vigila() { if (!db || !tok) return; let js, ms;
+  try { [js, ms] = await Promise.all([run(db.from("jobs").select("id,number,type,status,customers(name)").eq("seen", false).order("id", { ascending: false }).limit(50)), run(db.from("job_messages").select("id,customer_id,job_id,body,customers(name)").eq("sender", "CLIENTE").is("read_at", null).order("id", { ascending: false }).limit(100))]); } catch (e) { return; }
+  const mj = js.length ? js[0].id : 0, mm = ms.length ? ms[0].id : 0;
+  if (AV.j !== null) { const nj = js.find((x) => x.id > AV.j && x.status === "SOLICITADO"), nm = ms.find((x) => x.id > AV.m);
+    if (nj) { Tono.tocar(nj.type === "REPORTE" ? "alerta" : "trabajo"); toast(`${nj.type === "REPORTE" ? "Reporte" : "Trabajo nuevo"} de ${nj.customers?.name}: N.º ${nj.number}`); avisaPC(nj.type === "REPORTE" ? "Reporte de un cliente" : "Trabajo nuevo", `${nj.customers?.name} · N.º ${nj.number}`); }
+    else if (nm) { Tono.tocar("mensaje"); toast(`Mensaje de ${nm.customers?.name}`); avisaPC(`Mensaje de ${nm.customers?.name}`, nm.body); } }
+  AV.j = Math.max(AV.j || 0, mj); AV.m = Math.max(AV.m || 0, mm); AV.n = js.length + ms.length;
+  const np = document.getElementById("np"); if (np) { np.textContent = AV.n; np.style.display = AV.n ? "" : "none"; }
+  document.title = (AV.n ? `(${AV.n}) ` : "") + "Soluciones Dicool · Sistema de gestión"; }
+function avisaPC(t, b) { try { if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(t, { body: b, icon: "app/icono-192.png" }); } catch (e) {} }
+
+V.trabajos = async () => {
+  const [js, ms, cs] = await Promise.all([run(db.from("jobs").select("*,customers(name)").order("id", { ascending: false }).limit(300)), run(db.from("job_messages").select("id,customer_id,job_id,customers(name)").eq("sender", "CLIENTE").is("read_at", null)), run(db.from("customers").select("id,name").order("name"))]);
+  const sin = {}, gen = {}; for (const m of ms) { if (m.job_id) sin[m.job_id] = (sin[m.job_id] || 0) + 1; else (gen[m.customer_id] = gen[m.customer_id] || { n: 0, name: m.customers?.name }).n++; }
+  const fila = (j) => `<a class="jb" href="#/trabajos/${j.id}"><span class="tile s" style="background:${j.type === "REPORTE" ? "#ff3b30" : "#30b0c7"}"><i data-lucide="${j.type === "REPORTE" ? "triangle-alert" : "wrench"}"></i></span><span style="flex:1;min-width:0"><b>${!j.seen ? "● " : ""}#${j.number} · ${esc(j.title)}</b><span class="muted sm">${esc(j.customers?.name)} · ${TIPOS[j.type]}${j.scheduled_at ? " · " + fdt(j.scheduled_at) : j.wanted_date ? " · pide " + fdate(j.wanted_date + "T12:00:00-05:00") + (j.wanted_slot ? " " + esc(j.wanted_slot) : "") : ""}${j.rating ? " · " + "★".repeat(j.rating) : ""}</span></span>${sin[j.id] ? `<span class="np" style="margin:0">${sin[j.id]}</span>` : ""}</a>`;
+  const grupo = (st) => { const l = js.filter((j) => j.status === st); return `<div class="card"><div class="row between"><h2 style="margin:0">${NOM[st]}</h2><span class="badge ${ST[st]}">${l.length}</span></div>${l.map(fila).join("") || '<p class="muted sm" style="padding-top:8px">Nada aquí.</p>'}</div>`; };
+  const permiso = "Notification" in window && Notification.permission === "default";
+  return `<div class="row between"><h1>Trabajos</h1><div class="row"><button class="btn-ghost" data-act="sonido"><i data-lucide="${Tono.on ? "bell-ring" : "bell-off"}"></i>${Tono.on ? "Sonido activado" : "Sonido apagado"}</button>${permiso ? '<button class="btn-ghost" data-act="permiso"><i data-lucide="bell-plus"></i>Avisos en pantalla</button>' : ""}</div></div>
+    <p class="muted sm" style="margin-top:-8px">Lo que tus clientes piden desde su app llega aquí, con sonido. Mantén esta página abierta para escucharlo.</p>
+    ${Object.keys(gen).length ? `<div class="card"><h2>Mensajes sin leer</h2>${Object.entries(gen).map(([cid, g]) => `<a class="jb" href="#/chat/${cid}"><span class="tile s" style="background:#34c759"><i data-lucide="message-circle"></i></span><b style="flex:1">${esc(g.name)}</b><span class="np" style="margin:0">${g.n}</span></a>`).join("")}</div>` : ""}
+    <details class="card"><summary>+ Nuevo trabajo</summary>${cs.length ? `<form class="grid g3" data-form="trabajo">
+      <div><label class="label">Cliente *</label><select class="input" name="customer_id" required>${cs.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
+      <div><label class="label">Tipo</label><select class="input" name="type">${Object.entries(TIPOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div><label class="label">Qué se va a hacer *</label><input class="input" name="title" required maxlength="120"></div>
+      <div><label class="label">Fecha y hora (si ya se sabe)</label><input class="input" name="scheduled_at" type="datetime-local"></div>
+      <div><label class="label">Técnico</label><input class="input" name="technician" maxlength="80"></div><div><label class="label">Dirección</label><input class="input" name="address" maxlength="200"></div>
+      <div class="full"><label class="label">Detalles</label><input class="input" name="detail" maxlength="1500"></div>
+      <div class="full"><button class="btn">Crear trabajo</button></div></form>` : '<p class="muted sm">Primero crea un cliente.</p>'}</details>
+    <div class="grid g2">${["SOLICITADO", "AGENDADO", "EN_CAMINO", "EN_PROCESO"].map(grupo).join("")}</div>
+    <details class="card"><summary>Terminados y cancelados (${js.filter((j) => ["TERMINADO", "CANCELADO"].includes(j.status)).length})</summary>${js.filter((j) => ["TERMINADO", "CANCELADO"].includes(j.status)).map(fila).join("") || '<p class="muted sm">Ninguno.</p>'}</details>`;
+};
+
+V.trabajo = async (id) => {
+  const j = (await run(db.from("jobs").select("*,customers(*)").eq("id", id)))[0];
+  if (!j) return "<p>No encontrado.</p>";
+  await Promise.all([run(db.from("jobs").update({ seen: true }).eq("id", id)), run(db.from("job_messages").update({ read_at: new Date().toISOString() }).eq("job_id", id).eq("sender", "CLIENTE").is("read_at", null))]);
+  const [ev, ms] = await Promise.all([run(db.from("job_events").select("*").eq("job_id", id).order("id")), run(db.from("job_messages").select("*").eq("job_id", id).order("id"))]);
+  const c = j.customers, k = ETAPAS.indexOf(j.status), sig = k >= 0 && k < 4 ? ETAPAS[k + 1] : null, wa = waNum(c.whatsapp || c.phone);
+  const loc = j.scheduled_at ? new Date(new Date(j.scheduled_at).getTime() - 5 * 3600e3).toISOString().slice(0, 16) : (j.wanted_date ? j.wanted_date + (/Tarde/.test(j.wanted_slot || "") ? "T14:00" : "T09:00") : "");
+  setTimeout(vigila, 300);
+  return `<div class="row between"><h1>#${j.number} · ${esc(j.title)}</h1>${badge(j.status).replace(">" + j.status + "<", ">" + NOM[j.status] + "<")}</div>
+    <div class="card stack">${pasosHTML(j.status)}
+      <div class="sm"><b><a class="link" href="#/clientes/${c.id}">${esc(c.name)}</a></b> · ${TIPOS[j.type]}${j.origin === "CLIENTE" ? " · pedido desde la app" : ""}<br>
+        ${j.address ? "Dirección: " + esc(j.address) + "<br>" : ""}${j.equipment ? "Equipo: " + esc(j.equipment) + "<br>" : ""}${j.detail ? "Detalle: " + esc(j.detail) + "<br>" : ""}
+        ${j.wanted_date ? "El cliente prefiere: " + fdate(j.wanted_date + "T12:00:00-05:00") + (j.wanted_slot ? " · " + esc(j.wanted_slot) : "") + "<br>" : ""}
+        ${j.scheduled_at ? `<b>Agendado: ${fdt(j.scheduled_at)}</b>${j.technician ? " · técnico: " + esc(j.technician) : ""}` : ""}${j.rating ? `<br>Calificación del cliente: ${"★".repeat(j.rating)}` : ""}</div>
+      <div class="row">${sig && sig !== "AGENDADO" ? `<button class="btn" data-act="etapa" data-id="${j.id}" data-st="${sig}">Pasar a: ${NOM[sig]}</button>` : ""}
+        ${!["TERMINADO", "CANCELADO"].includes(j.status) ? `<button class="btn-ghost" data-act="etapa" data-id="${j.id}" data-st="CANCELADO">Cancelar trabajo</button>` : ""}
+        ${wa ? `<a class="btn-wa" target="_blank" rel="noopener" href="https://wa.me/${wa}">${WA_ICO}WhatsApp</a>` : ""}</div></div>
+    ${!["TERMINADO", "CANCELADO"].includes(j.status) ? `<form class="card grid g3" data-form="agendar"><input type="hidden" name="id" value="${j.id}"><div class="full"><h2>${j.scheduled_at ? "Cambiar la cita" : "Agendar"}</h2></div>
+      <div><label class="label">Fecha y hora *</label><input class="input" name="scheduled_at" type="datetime-local" required value="${loc}"></div><div><label class="label">Técnico</label><input class="input" name="technician" maxlength="80" value="${esc(j.technician ?? "")}"></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn">${j.scheduled_at ? "Guardar cita" : "Agendar y avisar al cliente"}</button></div></form>` : ""}
+    <div class="grid g2"><div class="card"><h2>Mensajes de este trabajo</h2><div class="chat" id="chat">${burbujas(ms)}</div>${cajaMsg(c.id, j.id)}${c.portal_token ? "" : '<p class="warn" style="margin-top:10px">Este cliente aún no tiene acceso a la app: dáselo desde su ficha para que vea los mensajes.</p>'}</div>
+      <div class="card"><h2>Historial</h2>${ev.map((e) => `<div class="lr"><span><b>${NOM[e.status] || esc(e.status)}</b>${e.note ? " · " + esc(e.note) : ""}</span><span class="muted">${fdt(e.at)}</span></div>`).join("")}</div></div>`;
+};
+
+V.chat = async (cid) => {
+  const c = (await run(db.from("customers").select("id,name,portal_token").eq("id", cid)))[0]; if (!c) return "<p>No encontrado.</p>";
+  await run(db.from("job_messages").update({ read_at: new Date().toISOString() }).eq("customer_id", cid).is("job_id", null).eq("sender", "CLIENTE").is("read_at", null));
+  const ms = await run(db.from("job_messages").select("*").eq("customer_id", cid).is("job_id", null).order("id")); setTimeout(vigila, 300);
+  return `<div class="row between"><h1>Chat · ${esc(c.name)}</h1><a class="btn-ghost" href="#/clientes/${c.id}">Ver ficha</a></div>
+    <div class="card"><div class="chat" id="chat" style="max-height:60vh">${burbujas(ms)}</div>${cajaMsg(c.id, "")}${c.portal_token ? "" : '<p class="warn" style="margin-top:10px">Este cliente aún no tiene acceso a la app: dáselo desde su ficha.</p>'}</div>`;
 };
 
 V.editar = async (id) => {
@@ -496,6 +590,11 @@ const FORMS = {
     try { await run(db.from("audit_log").insert({ action: "editar", entity: "cotizacion", entity_id: id, detail: "corregida" })); } catch (e) {}
     if (v._sub !== "solo") { sessionStorage.setItem("dicool_pdf", String(id)); sessionStorage.setItem("dicool_pdf_tipo", v._sub === "cobro" ? "cobro" : "cot"); }
     location.hash = "#/cotizaciones/" + id; return "Cambios guardados."; },
+  trabajo: async (v) => { const id = await rpc("crear_trabajo", { p: { ...v, scheduled_at: v.scheduled_at ? new Date(v.scheduled_at + ":00-05:00").toISOString() : "" } }); location.hash = "#/trabajos/" + id; return "Trabajo creado."; },
+  agendar: async (v) => { const id = Number(v.id), cu = (await run(db.from("jobs").select("status").eq("id", id)))[0], nuevo = ["SOLICITADO"].includes(cu.status);
+    await run(db.from("jobs").update({ scheduled_at: new Date(v.scheduled_at + ":00-05:00").toISOString(), technician: nul(v.technician), status: nuevo ? "AGENDADO" : cu.status, updated_at: new Date().toISOString() }).eq("id", id));
+    await run(db.from("job_events").insert({ job_id: id, status: nuevo ? "AGENDADO" : cu.status, note: (nuevo ? "Cita: " : "Cita cambiada: ") + fdt(new Date(v.scheduled_at + ":00-05:00")) + (v.technician ? " · técnico " + v.technician : ""), by: "EMPRESA" })); return "Cita guardada. El cliente la ve en su app."; },
+  mensaje: async (v) => { await run(db.from("job_messages").insert({ customer_id: Number(v.cid), job_id: v.jid ? Number(v.jid) : null, sender: "EMPRESA", body: v.body })); return ""; },
   pago: async (v) => { const r = await rpc("registrar_pago", { p_invoice: Number(v.invoice), p_amount: Number(v.amount), p_method: v.method, p_reference: v.reference }); if (r) throw new Error(r); return "Pago registrado."; },
   empresa: async (v) => { const o = {}; for (const k of ["legal_name", "nit", "slogan", "address", "city", "phone", "whatsapp", "email", "website", "bank_info", "quote_terms"]) o[k] = nul(v[k]);
     o.name = v.name || CO.name; o.primary_color = /^#[0-9a-f]{6}$/i.test(v.primary_color) ? v.primary_color : "#1cb5e8";
@@ -509,6 +608,12 @@ const ACTS = {
   enviada: async (b) => { await run(db.from("quotes").update({ status: "ENVIADA", sent_at: new Date().toISOString() }).eq("id", b.dataset.id).eq("status", "BORRADOR")); toast("Marcada como enviada."); ruta(); },
   convertir: async (b) => { const r = await rpc("convertir_en_venta", { p_id: Number(b.dataset.id) }); if (r) throw new Error(r); toast("Venta creada e inventario descontado."); ruta(); },
   facturar: async (b) => { const id = await rpc("facturar_venta", { p_sale: Number(b.dataset.id) }); if (id) location.hash = "#/facturas/" + id; },
+  etapa: async (b) => { const st = b.dataset.st; if (st === "CANCELADO" && b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Toca otra vez para confirmar"; return; }
+    await run(db.from("jobs").update({ status: st, updated_at: new Date().toISOString() }).eq("id", b.dataset.id)); await run(db.from("job_events").insert({ job_id: Number(b.dataset.id), status: st, by: "EMPRESA" })); toast("Etapa: " + NOM[st]); ruta(); },
+  acceso: async (b) => { const t = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join(""); await run(db.from("customers").update({ portal_token: t }).eq("id", b.dataset.id).is("portal_token", null)); toast("Acceso creado."); ruta(); },
+  "quitar-acceso": async (b) => { if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Toca otra vez: su enlace dejará de servir"; return; } await run(db.from("customers").update({ portal_token: null }).eq("id", b.dataset.id)); toast("Acceso quitado."); ruta(); },
+  sonido: async () => { Tono.on = !Tono.on; localStorage.setItem("dicool_son", Tono.on ? "1" : "0"); if (Tono.on) Tono.tocar("trabajo"); ruta(); },
+  permiso: async () => { await Notification.requestPermission(); ruta(); },
   "agregar-fila": async () => { NQ.rows.push(filaVacia()); pintarFilas(); },
   "quitar-fila": async (b) => { NQ.rows.splice(Number(b.dataset.i), 1); pintarFilas(); },
 };
@@ -544,8 +649,10 @@ async function ruta() {
     if (!CO) CO = (await run(db.from("company").select("*").eq("id", 1)))[0];
     const html = p[0] === "" ? await V.inicio() : p[0] === "clientes" ? await V.clientes(p[1]) : p[0] === "inventario" ? await V.inventario()
       : p[0] === "cotizaciones" ? (p[1] === "nueva" ? await V.nueva() : p[2] === "editar" ? await V.editar(p[1]) : p[1] ? await V.cotizacion(p[1]) : await V.cotizaciones())
+      : p[0] === "trabajos" ? (p[1] ? await V.trabajo(p[1]) : await V.trabajos()) : p[0] === "chat" && p[1] ? await V.chat(p[1])
       : p[0] === "facturas" ? (p[1] ? await V.factura(p[1]) : await V.facturas()) : p[0] === "config" ? await V.config() : "<p>Página no encontrada.</p>";
-    marco(html); window.scrollTo(0, 0);
+    marco(html); window.scrollTo(0, 0); const ch = document.getElementById("chat"); if (ch) ch.scrollTop = ch.scrollHeight;
+    if (!AV.t) { AV.t = setInterval(vigila, 25000); vigila(); document.addEventListener("visibilitychange", () => { if (!document.hidden) vigila(); }); }
   } catch (err) { app.innerHTML = `<div class="center"><div class="card stack" style="max-width:420px;text-align:center"><b>No se pudo cargar</b><p class="muted sm">${esc(err.message)}</p><button class="btn" onclick="location.reload()">Reintentar</button></div></div>`; }
 }
 addEventListener("hashchange", ruta);

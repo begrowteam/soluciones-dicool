@@ -1,0 +1,14 @@
+{
+  "name": "Dicool · Mi servicio",
+  "short_name": "Dicool",
+  "description": "Agenda mantenimientos, sigue tus trabajos y habla con Soluciones Dicool.",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#141b29",
+  "theme_color": "#141b29",
+  "lang": "es",
+  "icons": [
+    { "src": "../sistema/app/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "../sistema/app/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
